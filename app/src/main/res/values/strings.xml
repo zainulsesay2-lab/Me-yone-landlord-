@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Me Yone Landlord</string>
+    <string name="brand_title_caps">ME YONE LANDLORD</string>
+    <string name="brand_tagline">Trusted Rental Management Across Sierra Leone</string>
+    <string name="admin_phone">+23273089794</string>
+    <string name="admin_email">zainulsesay2@gmail.com</string>
+    <string name="call_admin">Call Administration</string>
+    <string name="email_admin">Email Administration</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="offline_payment_notice">All rent payments occur offline. No online card or mobile payment processing takes place inside this app.</string>
+    <string name="commission_formula_hint">Platform commission is strictly 10% of verified rent, calculated upon Administration verification.</string>
+    <string name="comm_policy_notice">All communication between tenants and landlords is strictly mediated by Administration.</string>
+</resources>

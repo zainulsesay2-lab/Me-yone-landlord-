@@ -1,0 +1,6 @@
+{
+  "name": "Me Yone Landlord",
+  "description": "House rental management system for Sierra Leone connecting tenants, landlords, and Administration with offline rent verification, 10% commission tracking, and mediated messaging.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

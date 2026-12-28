@@ -1,0 +1,644 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Core Helpers ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'zainulsesay2@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function userDocPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function hasUserDoc() {
+      return isSignedIn() && exists(userDocPath(request.auth.uid));
+    }
+
+    function getUserData() {
+      return get(userDocPath(request.auth.uid)).data;
+    }
+
+    function isNotSuspended() {
+      return isAdmin() || (hasUserDoc() && getUserData().accountStatus == 'ACTIVE');
+    }
+
+    function isActiveTenant() {
+      return isSignedIn() && hasUserDoc() &&
+        getUserData().role == 'TENANT' &&
+        getUserData().accountStatus == 'ACTIVE';
+    }
+
+    function isActiveLandlord() {
+      return isSignedIn() && hasUserDoc() &&
+        getUserData().role == 'LANDLORD' &&
+        getUserData().accountStatus == 'ACTIVE';
+    }
+
+    function expectedCommission10(amountSle) {
+      return int((amountSle + 5) / 10);
+    }
+
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list && listVal.size() <= maxLen &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 300));
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+        data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30 &&
+        isOptionalString(data, 'city', 80) &&
+        data.role in ['TENANT', 'LANDLORD', 'ADMIN'] &&
+        data.accountStatus in ['ACTIVE', 'SUSPENDED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProperty(data) {
+      return data.landlordId is string && data.landlordId.size() >= 1 && data.landlordId.size() <= 128 &&
+        data.landlordName is string && data.landlordName.size() >= 2 && data.landlordName.size() <= 80 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 1500 &&
+        data.category in ['HOUSE', 'APARTMENT', 'SELF_CONTAINED', 'DUPLEX', 'ROOM', 'COMMERCIAL'] &&
+        data.bedrooms is int && data.bedrooms >= 0 && data.bedrooms <= 30 &&
+        data.bathrooms is int && data.bathrooms >= 0 && data.bathrooms <= 30 &&
+        data.address is string && data.address.size() >= 3 && data.address.size() <= 200 &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 100 &&
+        data.monthlyRentSle is int && data.monthlyRentSle > 0 && data.monthlyRentSle <= 100000000 &&
+        isValidStringList(data.imageKeys, 10) &&
+        data.availabilityStatus in ['AVAILABLE', 'RESERVED', 'RENTED', 'UNAVAILABLE'] &&
+        data.approvalStatus in ['PENDING', 'APPROVED', 'REJECTED'] &&
+        isOptionalString(data, 'rejectionReason', 400) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRentalRequest(data) {
+      return data.propertyId is string && data.propertyId.size() >= 1 && data.propertyId.size() <= 128 &&
+        data.propertyTitle is string && data.propertyTitle.size() >= 2 && data.propertyTitle.size() <= 100 &&
+        data.propertyLocation is string && data.propertyLocation.size() >= 2 && data.propertyLocation.size() <= 100 &&
+        data.monthlyRentSle is int && data.monthlyRentSle > 0 &&
+        data.tenantId is string && data.tenantId.size() >= 1 && data.tenantId.size() <= 128 &&
+        data.tenantName is string && data.tenantName.size() >= 2 && data.tenantName.size() <= 80 &&
+        data.landlordId is string && data.landlordId.size() >= 1 && data.landlordId.size() <= 128 &&
+        data.landlordName is string && data.landlordName.size() >= 2 && data.landlordName.size() <= 80 &&
+        data.preferredMoveInDate is string && data.preferredMoveInDate.size() >= 4 && data.preferredMoveInDate.size() <= 40 &&
+        isOptionalString(data, 'notes', 600) &&
+        data.status in ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED'] &&
+        isOptionalString(data, 'adminDecisionNotes', 600) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRentalAgreement(data) {
+      return data.requestId is string && data.requestId.size() >= 1 && data.requestId.size() <= 128 &&
+        data.propertyId is string && data.propertyId.size() >= 1 && data.propertyId.size() <= 128 &&
+        data.propertyTitle is string && data.propertyTitle.size() >= 2 && data.propertyTitle.size() <= 100 &&
+        data.propertyLocation is string && data.propertyLocation.size() >= 2 && data.propertyLocation.size() <= 100 &&
+        data.tenantId is string && data.tenantId.size() >= 1 && data.tenantId.size() <= 128 &&
+        data.tenantName is string && data.tenantName.size() >= 2 && data.tenantName.size() <= 80 &&
+        data.landlordId is string && data.landlordId.size() >= 1 && data.landlordId.size() <= 128 &&
+        data.landlordName is string && data.landlordName.size() >= 2 && data.landlordName.size() <= 80 &&
+        data.rentAmountSle is int && data.rentAmountSle > 0 && data.rentAmountSle <= 100000000 &&
+        data.currency == 'SLE' &&
+        data.paymentFrequency in ['MONTHLY', 'QUARTERLY', 'ANNUAL'] &&
+        data.startDate is string && data.startDate.size() >= 4 && data.startDate.size() <= 40 &&
+        data.endDate is string && data.endDate.size() >= 4 && data.endDate.size() <= 40 &&
+        data.terms is string && data.terms.size() >= 5 && data.terms.size() <= 2000 &&
+        data.status in ['ACTIVE', 'ENDED', 'TERMINATED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.propertyId is string && data.propertyId.size() >= 1 && data.propertyId.size() <= 128 &&
+        data.propertyTitle is string && data.propertyTitle.size() >= 2 && data.propertyTitle.size() <= 100 &&
+        data.tenantId is string && data.tenantId.size() >= 1 && data.tenantId.size() <= 128 &&
+        data.tenantName is string && data.tenantName.size() >= 2 && data.tenantName.size() <= 80 &&
+        data.landlordId is string && data.landlordId.size() >= 1 && data.landlordId.size() <= 128 &&
+        data.landlordName is string && data.landlordName.size() >= 2 && data.landlordName.size() <= 80 &&
+        data.amountSle is int && data.amountSle > 0 && data.amountSle <= 100000000 &&
+        data.currency == 'SLE' &&
+        data.paymentMethod in ['CASH', 'BANK_TRANSFER', 'MOBILE_MONEY', 'OTHER'] &&
+        data.paymentPeriod is string && data.paymentPeriod.size() >= 3 && data.paymentPeriod.size() <= 60 &&
+        data.paymentDate is string && data.paymentDate.size() >= 4 && data.paymentDate.size() <= 40 &&
+        data.reference is string && data.reference.size() >= 2 && data.reference.size() <= 120 &&
+        data.verificationStatus in ['PENDING_VERIFICATION', 'VERIFIED', 'REJECTED'] &&
+        data.commissionAmountSle is int && data.commissionAmountSle >= 0 &&
+        data.landlordNetAmountSle is int && data.landlordNetAmountSle >= 0 &&
+        isOptionalString(data, 'adminNote', 500) &&
+        isOptionalString(data, 'verifiedByUid', 128) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommissionRecord(data) {
+      return data.paymentId is string && data.paymentId.size() >= 1 && data.paymentId.size() <= 128 &&
+        data.propertyId is string && data.propertyId.size() >= 1 && data.propertyId.size() <= 128 &&
+        data.propertyTitle is string && data.propertyTitle.size() >= 2 && data.propertyTitle.size() <= 100 &&
+        data.landlordId is string && data.landlordId.size() >= 1 && data.landlordId.size() <= 128 &&
+        data.landlordName is string && data.landlordName.size() >= 2 && data.landlordName.size() <= 80 &&
+        data.tenantId is string && data.tenantId.size() >= 1 && data.tenantId.size() <= 128 &&
+        data.verifiedRentSle is int && data.verifiedRentSle > 0 &&
+        data.commissionRatePercent == 10 &&
+        data.commissionAmountSle is int &&
+        data.commissionAmountSle == expectedCommission10(data.verifiedRentSle) &&
+        data.landlordNetAmountSle is int &&
+        data.landlordNetAmountSle == data.verifiedRentSle - data.commissionAmountSle &&
+        data.recordedByUid is string && data.recordedByUid.size() >= 1 && data.recordedByUid.size() <= 128 &&
+        isOptionalString(data, 'note', 400) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMaintenanceRequest(data) {
+      return data.propertyId is string && data.propertyId.size() >= 1 && data.propertyId.size() <= 128 &&
+        data.propertyTitle is string && data.propertyTitle.size() >= 2 && data.propertyTitle.size() <= 100 &&
+        data.tenantId is string && data.tenantId.size() >= 1 && data.tenantId.size() <= 128 &&
+        data.tenantName is string && data.tenantName.size() >= 2 && data.tenantName.size() <= 80 &&
+        data.landlordId is string && data.landlordId.size() >= 1 && data.landlordId.size() <= 128 &&
+        data.category in ['PLUMBING', 'ELECTRICAL', 'ROOFING', 'SECURITY', 'APPLIANCE', 'OTHER'] &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 1200 &&
+        isValidStringList(data.imageKeys, 5) &&
+        data.status in ['SUBMITTED', 'UNDER_REVIEW', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'REJECTED'] &&
+        isOptionalString(data, 'adminNotes', 600) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConversation(data) {
+      return data.participantId is string && data.participantId.size() >= 1 && data.participantId.size() <= 128 &&
+        data.participantName is string && data.participantName.size() >= 2 && data.participantName.size() <= 80 &&
+        data.participantRole in ['TENANT', 'LANDLORD'] &&
+        data.channelType in ['TENANT_ADMIN', 'LANDLORD_ADMIN'] &&
+        ((data.participantRole == 'TENANT' && data.channelType == 'TENANT_ADMIN') ||
+         (data.participantRole == 'LANDLORD' && data.channelType == 'LANDLORD_ADMIN')) &&
+        data.lastMessage is string && data.lastMessage.size() <= 500 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.participantId is string && data.participantId.size() >= 1 && data.participantId.size() <= 128 &&
+        data.channelType in ['TENANT_ADMIN', 'LANDLORD_ADMIN'] &&
+        data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 80 &&
+        data.senderRole in ['TENANT', 'LANDLORD', 'ADMIN'] &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1500 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPropertyReview(data) {
+      return data.propertyId is string && data.propertyId.size() >= 1 && data.propertyId.size() <= 128 &&
+        data.propertyTitle is string && data.propertyTitle.size() >= 2 && data.propertyTitle.size() <= 100 &&
+        data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 5 && data.comment.size() <= 600 &&
+        data.moderationStatus in ['PENDING', 'APPROVED', 'REJECTED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 128 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 500 &&
+        data.type in ['APPLICATION', 'PROPERTY', 'PAYMENT', 'MAINTENANCE', 'MESSAGE', 'ACCOUNT', 'ANNOUNCEMENT'] &&
+        isOptionalString(data, 'referenceId', 128) &&
+        data.readFlag is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAppConfig(data) {
+      return data.supportPhone is string && data.supportPhone.size() >= 6 && data.supportPhone.size() <= 30 &&
+        data.supportEmail is string && data.supportEmail.size() >= 5 && data.supportEmail.size() <= 120 &&
+        data.commissionPercent == 10 &&
+        data.currency == 'SLE' &&
+        data.announcement is string && data.announcement.size() <= 500 &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // ---- 1. Admins Registry (server/console managed only) ----
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // ---- 2. Users (Strict PII Protection) ----
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() && isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'email', 'fullName', 'phone', 'role', 'accountStatus', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'email', 'fullName', 'phone', 'city', 'role', 'accountStatus', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming()) &&
+        incoming().accountStatus == 'ACTIVE' &&
+        (
+          (incoming().role in ['TENANT', 'LANDLORD']) ||
+          (incoming().role == 'ADMIN' && isAdmin())
+        );
+
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().email == existing().email &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'city', 'accountStatus', 'updatedAt'])) ||
+          (request.auth.uid == userId &&
+           incoming().accountStatus == existing().accountStatus &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'city', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+
+    // ---- 3. Properties ----
+    match /properties/{propertyId} {
+      allow get: if isSignedIn() && isValidId(propertyId) && (
+        isAdmin() ||
+        existing().landlordId == request.auth.uid ||
+        existing().approvalStatus == 'APPROVED'
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.landlordId == request.auth.uid ||
+        resource.data.approvalStatus == 'APPROVED'
+      );
+
+      allow create: if isSignedIn() && isValidId(propertyId) &&
+        isValidProperty(incoming()) &&
+        incoming().keys().hasAll(['landlordId', 'landlordName', 'title', 'description', 'category', 'bedrooms', 'bathrooms', 'address', 'location', 'monthlyRentSle', 'imageKeys', 'availabilityStatus', 'approvalStatus', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['landlordId', 'landlordName', 'title', 'description', 'category', 'bedrooms', 'bathrooms', 'address', 'location', 'monthlyRentSle', 'imageKeys', 'availabilityStatus', 'approvalStatus', 'rejectionReason', 'createdAt', 'updatedAt']) &&
+        isActiveLandlord() &&
+        incoming().landlordId == request.auth.uid &&
+        incoming().approvalStatus == 'PENDING' &&
+        incoming().availabilityStatus == 'AVAILABLE';
+
+      allow update: if isSignedIn() && isValidId(propertyId) &&
+        isValidProperty(incoming()) &&
+        incoming().landlordId == existing().landlordId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'rejectionReason', 'availabilityStatus', 'updatedAt'])) ||
+          (isActiveLandlord() &&
+           existing().landlordId == request.auth.uid &&
+           incoming().approvalStatus == existing().approvalStatus &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'bedrooms', 'bathrooms', 'address', 'location', 'monthlyRentSle', 'imageKeys', 'availabilityStatus', 'updatedAt'])) ||
+          (isActiveLandlord() &&
+           existing().landlordId == request.auth.uid &&
+           incoming().approvalStatus == 'PENDING' &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'bedrooms', 'bathrooms', 'address', 'location', 'monthlyRentSle', 'imageKeys', 'approvalStatus', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // ---- 4. Rental Requests ----
+    match /rental_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (
+        isAdmin() ||
+        existing().tenantId == request.auth.uid ||
+        existing().landlordId == request.auth.uid
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.tenantId == request.auth.uid ||
+        resource.data.landlordId == request.auth.uid
+      );
+
+      allow create: if isSignedIn() && isValidId(requestId) &&
+        isValidRentalRequest(incoming()) &&
+        incoming().keys().hasAll(['propertyId', 'propertyTitle', 'propertyLocation', 'monthlyRentSle', 'tenantId', 'tenantName', 'landlordId', 'landlordName', 'preferredMoveInDate', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['propertyId', 'propertyTitle', 'propertyLocation', 'monthlyRentSle', 'tenantId', 'tenantName', 'landlordId', 'landlordName', 'preferredMoveInDate', 'notes', 'status', 'adminDecisionNotes', 'createdAt', 'updatedAt']) &&
+        isActiveTenant() &&
+        incoming().tenantId == request.auth.uid &&
+        incoming().status == 'SUBMITTED' &&
+        exists(/databases/$(database)/documents/properties/$(incoming().propertyId)) &&
+        get(/databases/$(database)/documents/properties/$(incoming().propertyId)).data.approvalStatus == 'APPROVED' &&
+        get(/databases/$(database)/documents/properties/$(incoming().propertyId)).data.availabilityStatus == 'AVAILABLE' &&
+        get(/databases/$(database)/documents/properties/$(incoming().propertyId)).data.landlordId == incoming().landlordId;
+
+      allow update: if isAdmin() && isValidId(requestId) &&
+        isValidRentalRequest(incoming()) &&
+        incoming().tenantId == existing().tenantId &&
+        incoming().landlordId == existing().landlordId &&
+        incoming().propertyId == existing().propertyId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminDecisionNotes', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // ---- 5. Rental Agreements ----
+    match /rental_agreements/{agreementId} {
+      allow get: if isSignedIn() && isValidId(agreementId) && (
+        isAdmin() ||
+        existing().tenantId == request.auth.uid ||
+        existing().landlordId == request.auth.uid
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.tenantId == request.auth.uid ||
+        resource.data.landlordId == request.auth.uid
+      );
+
+      allow create: if isAdmin() && isValidId(agreementId) &&
+        isValidRentalAgreement(incoming()) &&
+        incoming().keys().hasAll(['requestId', 'propertyId', 'propertyTitle', 'propertyLocation', 'tenantId', 'tenantName', 'landlordId', 'landlordName', 'rentAmountSle', 'currency', 'paymentFrequency', 'startDate', 'endDate', 'terms', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['requestId', 'propertyId', 'propertyTitle', 'propertyLocation', 'tenantId', 'tenantName', 'landlordId', 'landlordName', 'rentAmountSle', 'currency', 'paymentFrequency', 'startDate', 'endDate', 'terms', 'status', 'createdAt', 'updatedAt']) &&
+        exists(/databases/$(database)/documents/rental_requests/$(incoming().requestId));
+
+      allow update: if isAdmin() && isValidId(agreementId) &&
+        isValidRentalAgreement(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['rentAmountSle', 'paymentFrequency', 'startDate', 'endDate', 'terms', 'status', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // ---- 6. Offline Payment Records ----
+    match /payment_records/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && (
+        isAdmin() ||
+        existing().landlordId == request.auth.uid ||
+        existing().tenantId == request.auth.uid
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.landlordId == request.auth.uid ||
+        resource.data.tenantId == request.auth.uid
+      );
+
+      allow create: if isSignedIn() && isValidId(paymentId) &&
+        isValidPaymentRecord(incoming()) &&
+        incoming().keys().hasAll(['propertyId', 'propertyTitle', 'tenantId', 'tenantName', 'landlordId', 'landlordName', 'amountSle', 'currency', 'paymentMethod', 'paymentPeriod', 'paymentDate', 'reference', 'verificationStatus', 'commissionAmountSle', 'landlordNetAmountSle', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['propertyId', 'propertyTitle', 'tenantId', 'tenantName', 'landlordId', 'landlordName', 'amountSle', 'currency', 'paymentMethod', 'paymentPeriod', 'paymentDate', 'reference', 'verificationStatus', 'commissionAmountSle', 'landlordNetAmountSle', 'adminNote', 'verifiedByUid', 'createdAt', 'updatedAt']) &&
+        isActiveLandlord() &&
+        incoming().landlordId == request.auth.uid &&
+        incoming().verificationStatus == 'PENDING_VERIFICATION' &&
+        incoming().commissionAmountSle == 0 &&
+        incoming().landlordNetAmountSle == 0 &&
+        exists(/databases/$(database)/documents/properties/$(incoming().propertyId)) &&
+        get(/databases/$(database)/documents/properties/$(incoming().propertyId)).data.landlordId == request.auth.uid;
+
+      // Strictly Administration only can verify or reject payments & compute the 10% commission
+      allow update: if isAdmin() && isValidId(paymentId) &&
+        isValidPaymentRecord(incoming()) &&
+        existing().verificationStatus == 'PENDING_VERIFICATION' &&
+        incoming().propertyId == existing().propertyId &&
+        incoming().landlordId == existing().landlordId &&
+        incoming().tenantId == existing().tenantId &&
+        incoming().amountSle == existing().amountSle &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['verificationStatus', 'commissionAmountSle', 'landlordNetAmountSle', 'adminNote', 'verifiedByUid', 'updatedAt']) &&
+        (
+          (incoming().verificationStatus == 'VERIFIED' &&
+           incoming().verifiedByUid == request.auth.uid &&
+           incoming().commissionAmountSle == expectedCommission10(incoming().amountSle) &&
+           incoming().landlordNetAmountSle == incoming().amountSle - incoming().commissionAmountSle) ||
+          (incoming().verificationStatus == 'REJECTED' &&
+           incoming().verifiedByUid == request.auth.uid &&
+           incoming().commissionAmountSle == 0 &&
+           incoming().landlordNetAmountSle == 0)
+        );
+
+      allow delete: if false;
+    }
+
+    // ---- 7. Commission Records (Immutable Audit Ledger) ----
+    match /commission_records/{commissionId} {
+      allow get: if isSignedIn() && isValidId(commissionId) && (
+        isAdmin() ||
+        existing().landlordId == request.auth.uid
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.landlordId == request.auth.uid
+      );
+
+      allow create: if isAdmin() && isValidId(commissionId) &&
+        isValidCommissionRecord(incoming()) &&
+        incoming().keys().hasAll(['paymentId', 'propertyId', 'propertyTitle', 'landlordId', 'landlordName', 'tenantId', 'verifiedRentSle', 'commissionRatePercent', 'commissionAmountSle', 'landlordNetAmountSle', 'recordedByUid', 'createdAt']) &&
+        incoming().keys().hasOnly(['paymentId', 'propertyId', 'propertyTitle', 'landlordId', 'landlordName', 'tenantId', 'verifiedRentSle', 'commissionRatePercent', 'commissionAmountSle', 'landlordNetAmountSle', 'recordedByUid', 'note', 'createdAt']) &&
+        incoming().recordedByUid == request.auth.uid;
+
+      allow update, delete: if false;
+    }
+
+    // ---- 8. Maintenance Requests (Tenant -> Administration only) ----
+    match /maintenance_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (
+        isAdmin() ||
+        existing().tenantId == request.auth.uid
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.tenantId == request.auth.uid
+      );
+
+      allow create: if isSignedIn() && isValidId(requestId) &&
+        isValidMaintenanceRequest(incoming()) &&
+        incoming().keys().hasAll(['propertyId', 'propertyTitle', 'tenantId', 'tenantName', 'landlordId', 'category', 'description', 'imageKeys', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['propertyId', 'propertyTitle', 'tenantId', 'tenantName', 'landlordId', 'category', 'description', 'imageKeys', 'status', 'adminNotes', 'createdAt', 'updatedAt']) &&
+        isActiveTenant() &&
+        incoming().tenantId == request.auth.uid &&
+        incoming().status == 'SUBMITTED';
+
+      allow update: if isAdmin() && isValidId(requestId) &&
+        isValidMaintenanceRequest(incoming()) &&
+        incoming().tenantId == existing().tenantId &&
+        incoming().propertyId == existing().propertyId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // ---- 9. Strict Mediated Conversations (NO Tenant <-> Landlord!) ----
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && (
+        isAdmin() ||
+        existing().participantId == request.auth.uid
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.participantId == request.auth.uid
+      );
+
+      allow create: if isSignedIn() && isValidId(conversationId) &&
+        isValidConversation(incoming()) &&
+        incoming().keys().hasAll(['participantId', 'participantName', 'participantRole', 'channelType', 'lastMessage', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['participantId', 'participantName', 'participantRole', 'channelType', 'lastMessage', 'createdAt', 'updatedAt']) &&
+        (
+          isAdmin() ||
+          (incoming().participantId == request.auth.uid &&
+           ((isActiveTenant() && incoming().participantRole == 'TENANT' && incoming().channelType == 'TENANT_ADMIN' && conversationId == ('tenant_' + request.auth.uid)) ||
+            (isActiveLandlord() && incoming().participantRole == 'LANDLORD' && incoming().channelType == 'LANDLORD_ADMIN' && conversationId == ('landlord_' + request.auth.uid))))
+        );
+
+      allow update: if isSignedIn() && isValidId(conversationId) &&
+        isValidConversation(incoming()) &&
+        incoming().participantId == existing().participantId &&
+        incoming().participantRole == existing().participantRole &&
+        incoming().channelType == existing().channelType &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'updatedAt']) &&
+        (isAdmin() || (existing().participantId == request.auth.uid && isNotSuspended()));
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(messageId) && (
+          isAdmin() ||
+          existing().participantId == request.auth.uid
+        );
+
+        allow list: if isSignedIn() && (
+          isAdmin() ||
+          resource.data.participantId == request.auth.uid
+        );
+
+        allow create: if isSignedIn() && isValidId(messageId) &&
+          isValidChatMessage(incoming()) &&
+          incoming().keys().hasAll(['participantId', 'channelType', 'senderId', 'senderName', 'senderRole', 'body', 'createdAt']) &&
+          incoming().keys().hasOnly(['participantId', 'channelType', 'senderId', 'senderName', 'senderRole', 'body', 'createdAt']) &&
+          incoming().senderId == request.auth.uid &&
+          exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+          get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantId == incoming().participantId &&
+          get(/databases/$(database)/documents/conversations/$(conversationId)).data.channelType == incoming().channelType &&
+          (
+            (isAdmin() && incoming().senderRole == 'ADMIN') ||
+            (incoming().participantId == request.auth.uid &&
+             ((isActiveTenant() && incoming().senderRole == 'TENANT' && incoming().channelType == 'TENANT_ADMIN') ||
+              (isActiveLandlord() && incoming().senderRole == 'LANDLORD' && incoming().channelType == 'LANDLORD_ADMIN')))
+          );
+
+        allow update, delete: if false;
+      }
+    }
+
+    // ---- 10. Property Reviews ----
+    match /property_reviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId) && (
+        isAdmin() ||
+        existing().authorId == request.auth.uid ||
+        existing().moderationStatus == 'APPROVED'
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.authorId == request.auth.uid ||
+        resource.data.moderationStatus == 'APPROVED'
+      );
+
+      allow create: if isSignedIn() && isValidId(reviewId) &&
+        isValidPropertyReview(incoming()) &&
+        incoming().keys().hasAll(['propertyId', 'propertyTitle', 'authorId', 'authorName', 'rating', 'comment', 'moderationStatus', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['propertyId', 'propertyTitle', 'authorId', 'authorName', 'rating', 'comment', 'moderationStatus', 'createdAt', 'updatedAt']) &&
+        isActiveTenant() &&
+        incoming().authorId == request.auth.uid &&
+        incoming().moderationStatus == 'PENDING';
+
+      allow update: if isAdmin() && isValidId(reviewId) &&
+        isValidPropertyReview(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().propertyId == existing().propertyId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['moderationStatus', 'updatedAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    // ---- 11. Notifications ----
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (
+        isAdmin() ||
+        existing().recipientId == request.auth.uid
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.recipientId == request.auth.uid
+      );
+
+      allow create: if isSignedIn() && isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().keys().hasAll(['recipientId', 'title', 'body', 'type', 'readFlag', 'createdAt']) &&
+        incoming().keys().hasOnly(['recipientId', 'title', 'body', 'type', 'referenceId', 'readFlag', 'createdAt']) &&
+        incoming().readFlag == false &&
+        (
+          isAdmin() ||
+          (isNotSuspended() && incoming().recipientId == 'ADMIN')
+        );
+
+      allow update: if isSignedIn() && isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        existing().recipientId == incoming().recipientId &&
+        existing().createdAt == incoming().createdAt &&
+        (isAdmin() || existing().recipientId == request.auth.uid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['readFlag']);
+
+      allow delete: if isAdmin();
+    }
+
+    // ---- 12. Platform Configuration ----
+    match /app_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(configId) &&
+        isValidAppConfig(incoming()) &&
+        incoming().keys().hasAll(['supportPhone', 'supportEmail', 'commissionPercent', 'currency', 'announcement', 'updatedAt']) &&
+        incoming().keys().hasOnly(['supportPhone', 'supportEmail', 'commissionPercent', 'currency', 'announcement', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,261 @@
+{
+  "entities": {
+    "AdminRegistry": {
+      "title": "Admin Registry",
+      "description": "Server-managed administrator UID whitelist.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "description": "Administrator verified email address" },
+        "grantedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["email"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Registered tenant, landlord, or admin profile. Contains PII restricted to owner and Administration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "fullName": { "type": "string" },
+        "phone": { "type": "string" },
+        "city": { "type": "string" },
+        "role": { "type": "string", "enum": ["TENANT", "LANDLORD", "ADMIN"] },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "email", "fullName", "phone", "role", "accountStatus", "createdAt", "updatedAt"]
+    },
+    "Property": {
+      "title": "Property Listing",
+      "description": "Rental property listed by a landlord and approved by Administration.",
+      "type": "object",
+      "properties": {
+        "landlordId": { "type": "string" },
+        "landlordName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string", "enum": ["HOUSE", "APARTMENT", "SELF_CONTAINED", "DUPLEX", "ROOM", "COMMERCIAL"] },
+        "bedrooms": { "type": "integer" },
+        "bathrooms": { "type": "integer" },
+        "address": { "type": "string" },
+        "location": { "type": "string" },
+        "monthlyRentSle": { "type": "integer" },
+        "imageKeys": { "type": "array" },
+        "availabilityStatus": { "type": "string", "enum": ["AVAILABLE", "RESERVED", "RENTED", "UNAVAILABLE"] },
+        "approvalStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "rejectionReason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["landlordId", "landlordName", "title", "description", "category", "bedrooms", "bathrooms", "address", "location", "monthlyRentSle", "imageKeys", "availabilityStatus", "approvalStatus", "createdAt", "updatedAt"]
+    },
+    "RentalRequest": {
+      "title": "Rental Request",
+      "description": "Tenant application for an approved available property.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string" },
+        "propertyTitle": { "type": "string" },
+        "propertyLocation": { "type": "string" },
+        "monthlyRentSle": { "type": "integer" },
+        "tenantId": { "type": "string" },
+        "tenantName": { "type": "string" },
+        "landlordId": { "type": "string" },
+        "landlordName": { "type": "string" },
+        "preferredMoveInDate": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED"] },
+        "adminDecisionNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["propertyId", "propertyTitle", "propertyLocation", "monthlyRentSle", "tenantId", "tenantName", "landlordId", "landlordName", "preferredMoveInDate", "status", "createdAt", "updatedAt"]
+    },
+    "RentalAgreement": {
+      "title": "Rental Agreement",
+      "description": "Formal lease agreement created by Administration after application approval.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "propertyTitle": { "type": "string" },
+        "propertyLocation": { "type": "string" },
+        "tenantId": { "type": "string" },
+        "tenantName": { "type": "string" },
+        "landlordId": { "type": "string" },
+        "landlordName": { "type": "string" },
+        "rentAmountSle": { "type": "integer" },
+        "currency": { "type": "string" },
+        "paymentFrequency": { "type": "string", "enum": ["MONTHLY", "QUARTERLY", "ANNUAL"] },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "terms": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "ENDED", "TERMINATED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["requestId", "propertyId", "propertyTitle", "propertyLocation", "tenantId", "tenantName", "landlordId", "landlordName", "rentAmountSle", "currency", "paymentFrequency", "startDate", "endDate", "terms", "status", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "Offline Payment Record",
+      "description": "Offline rent payment logged by landlord; verified exclusively by Administration with 10% commission.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string" },
+        "propertyTitle": { "type": "string" },
+        "tenantId": { "type": "string" },
+        "tenantName": { "type": "string" },
+        "landlordId": { "type": "string" },
+        "landlordName": { "type": "string" },
+        "amountSle": { "type": "integer" },
+        "currency": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "BANK_TRANSFER", "MOBILE_MONEY", "OTHER"] },
+        "paymentPeriod": { "type": "string" },
+        "paymentDate": { "type": "string" },
+        "reference": { "type": "string" },
+        "verificationStatus": { "type": "string", "enum": ["PENDING_VERIFICATION", "VERIFIED", "REJECTED"] },
+        "commissionAmountSle": { "type": "integer" },
+        "landlordNetAmountSle": { "type": "integer" },
+        "adminNote": { "type": "string" },
+        "verifiedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["propertyId", "propertyTitle", "tenantId", "tenantName", "landlordId", "landlordName", "amountSle", "currency", "paymentMethod", "paymentPeriod", "paymentDate", "reference", "verificationStatus", "commissionAmountSle", "landlordNetAmountSle", "createdAt", "updatedAt"]
+    },
+    "CommissionRecord": {
+      "title": "Commission Record",
+      "description": "Immutable 10% platform commission ledger generated upon payment verification.",
+      "type": "object",
+      "properties": {
+        "paymentId": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "propertyTitle": { "type": "string" },
+        "landlordId": { "type": "string" },
+        "landlordName": { "type": "string" },
+        "tenantId": { "type": "string" },
+        "verifiedRentSle": { "type": "integer" },
+        "commissionRatePercent": { "type": "integer" },
+        "commissionAmountSle": { "type": "integer" },
+        "landlordNetAmountSle": { "type": "integer" },
+        "recordedByUid": { "type": "string" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["paymentId", "propertyId", "propertyTitle", "landlordId", "landlordName", "tenantId", "verifiedRentSle", "commissionRatePercent", "commissionAmountSle", "landlordNetAmountSle", "recordedByUid", "createdAt"]
+    },
+    "MaintenanceRequest": {
+      "title": "Maintenance Request",
+      "description": "Tenant maintenance issue submitted strictly to Administration.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string" },
+        "propertyTitle": { "type": "string" },
+        "tenantId": { "type": "string" },
+        "tenantName": { "type": "string" },
+        "landlordId": { "type": "string" },
+        "category": { "type": "string", "enum": ["PLUMBING", "ELECTRICAL", "ROOFING", "SECURITY", "APPLIANCE", "OTHER"] },
+        "description": { "type": "string" },
+        "imageKeys": { "type": "array" },
+        "status": { "type": "string", "enum": ["SUBMITTED", "UNDER_REVIEW", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "REJECTED"] },
+        "adminNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["propertyId", "propertyTitle", "tenantId", "tenantName", "landlordId", "category", "description", "imageKeys", "status", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Mediated Conversation",
+      "description": "Strict Administration-mediated channel. Direct tenant-landlord threads are forbidden.",
+      "type": "object",
+      "properties": {
+        "participantId": { "type": "string" },
+        "participantName": { "type": "string" },
+        "participantRole": { "type": "string", "enum": ["TENANT", "LANDLORD"] },
+        "channelType": { "type": "string", "enum": ["TENANT_ADMIN", "LANDLORD_ADMIN"] },
+        "lastMessage": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["participantId", "participantName", "participantRole", "channelType", "lastMessage", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "Immutable message inside a mediated conversation with denormalized auth metadata.",
+      "type": "object",
+      "properties": {
+        "participantId": { "type": "string" },
+        "channelType": { "type": "string", "enum": ["TENANT_ADMIN", "LANDLORD_ADMIN"] },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["TENANT", "LANDLORD", "ADMIN"] },
+        "body": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["participantId", "channelType", "senderId", "senderName", "senderRole", "body", "createdAt"]
+    },
+    "PropertyReview": {
+      "title": "Property Review",
+      "description": "Moderated property review submitted by a tenant.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string" },
+        "propertyTitle": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "moderationStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["propertyId", "propertyTitle", "authorId", "authorName", "rating", "comment", "moderationStatus", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "Notification",
+      "description": "In-app notification scoped strictly to recipientId or ADMIN.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "type": { "type": "string", "enum": ["APPLICATION", "PROPERTY", "PAYMENT", "MAINTENANCE", "MESSAGE", "ACCOUNT", "ANNOUNCEMENT"] },
+        "referenceId": { "type": "string" },
+        "readFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["recipientId", "title", "body", "type", "readFlag", "createdAt"]
+    },
+    "AppConfig": {
+      "title": "Platform Config",
+      "description": "Global platform contact, commission, and announcement settings managed by Administration.",
+      "type": "object",
+      "properties": {
+        "supportPhone": { "type": "string" },
+        "supportEmail": { "type": "string" },
+        "commissionPercent": { "type": "integer" },
+        "currency": { "type": "string" },
+        "announcement": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["supportPhone", "supportEmail", "commissionPercent", "currency", "announcement", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": { "schema": "AdminRegistry", "description": "Trusted admin UID registry" },
+    "/users/{userId}": { "schema": "UserProfile", "description": "User profiles and contact PII" },
+    "/properties/{propertyId}": { "schema": "Property", "description": "Property listings" },
+    "/rental_requests/{requestId}": { "schema": "RentalRequest", "description": "Rental applications" },
+    "/rental_agreements/{agreementId}": { "schema": "RentalAgreement", "description": "Finalized rental agreements" },
+    "/payment_records/{paymentId}": { "schema": "PaymentRecord", "description": "Offline rent payments" },
+    "/commission_records/{commissionId}": { "schema": "CommissionRecord", "description": "Immutable 10% commission ledger" },
+    "/maintenance_requests/{requestId}": { "schema": "MaintenanceRequest", "description": "Maintenance issues routed to Admin" },
+    "/conversations/{conversationId}": { "schema": "Conversation", "description": "Mediated Admin chat channels" },
+    "/conversations/{conversationId}/messages/{messageId}": { "schema": "ChatMessage", "description": "Immutable chat messages" },
+    "/property_reviews/{reviewId}": { "schema": "PropertyReview", "description": "Moderated property reviews" },
+    "/notifications/{notificationId}": { "schema": "NotificationItem", "description": "In-app alerts" },
+    "/app_config/{configId}": { "schema": "AppConfig", "description": "Platform configuration" }
+  }
+}
