@@ -113,9 +113,9 @@ fun PropertyCoverImage(
 fun BrandLogoMark(size: Dp = 44.dp, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.size(size),
-        shape = RoundedCornerShape(size * 0.28f),
-        color = Emerald800,
-        border = BorderStroke(1.5.dp, Gold600.copy(alpha = 0.7f)),
+        shape = RoundedCornerShape(size * 0.24f),
+        color = Color.White,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 2.dp
     ) {
         Image(
