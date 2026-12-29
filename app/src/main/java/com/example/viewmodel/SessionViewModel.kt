@@ -19,6 +19,7 @@ import com.example.data.PaymentRecord
 import com.example.data.PropertyCategory
 import com.example.data.PropertyListing
 import com.example.data.PropertyReview
+import com.example.data.RentPeriod
 import com.example.data.RentalAgreementRecord
 import com.example.data.RentalRepository
 import com.example.data.RentalRequestRecord
@@ -298,12 +299,13 @@ class AppSessionViewModel(
         address: String,
         location: String,
         monthlyRentSle: Long,
+        paymentFrequency: RentPeriod,
         imageKeys: List<String>
     ) {
         runMutation("Property submitted for Administration approval.") {
             repository.createProperty(
                 profile.userId, profile.fullName, title, description, category,
-                bedrooms, bathrooms, address, location, monthlyRentSle, imageKeys
+                bedrooms, bathrooms, address, location, monthlyRentSle, paymentFrequency, imageKeys
             )
         }
     }
@@ -318,13 +320,14 @@ class AppSessionViewModel(
         address: String,
         location: String,
         monthlyRentSle: Long,
+        paymentFrequency: RentPeriod,
         imageKeys: List<String>,
         resubmit: Boolean
     ) {
         runMutation(if (resubmit) "Property updated & resubmitted for review." else "Property updated.") {
             repository.updatePropertyDetails(
                 propertyId, title, description, category, bedrooms, bathrooms,
-                address, location, monthlyRentSle, imageKeys, resubmit
+                address, location, monthlyRentSle, paymentFrequency, imageKeys, resubmit
             )
         }
     }

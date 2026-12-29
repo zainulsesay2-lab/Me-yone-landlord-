@@ -227,6 +227,7 @@ class RentalRepository(
         address: String,
         location: String,
         monthlyRentSle: Long,
+        paymentFrequency: RentPeriod = RentPeriod.MONTHLY,
         imageKeys: List<String>
     ): Result<String> {
         var path = "properties"
@@ -241,7 +242,7 @@ class RentalRepository(
             require(cleanDesc.length in 10..1500) { "Description must be at least 10 characters." }
             require(cleanAddr.length in 3..200) { "Address must be 3–200 characters." }
             require(cleanLoc.length in 2..100) { "Location must be 2–100 characters." }
-            require(monthlyRentSle in 1L..100_000_000L) { "Monthly rent must be a positive SLE amount." }
+            require(monthlyRentSle in 1L..100_000_000L) { "Rent amount must be a positive SLE amount." }
             require(bedrooms in 0L..30L && bathrooms in 0L..30L) { "Bedrooms and bathrooms must be 0–30." }
 
             val docRef = db.collection("properties").document()
@@ -258,6 +259,7 @@ class RentalRepository(
                 "address" to cleanAddr,
                 "location" to cleanLoc,
                 "monthlyRentSle" to monthlyRentSle,
+                "paymentFrequency" to paymentFrequency.name,
                 "imageKeys" to safeImages,
                 "availabilityStatus" to AvailabilityStatus.AVAILABLE.name,
                 "approvalStatus" to ApprovalStatus.PENDING.name,
@@ -268,7 +270,7 @@ class RentalRepository(
             sendNotificationInternal(
                 recipientId = "ADMIN",
                 title = "New Property Pending Approval",
-                body = "$cleanTitle in $cleanLoc (${formatSle(monthlyRentSle)}/mo) awaits review.",
+                body = "$cleanTitle in $cleanLoc (${formatSle(monthlyRentSle)} / ${paymentFrequency.shortLabel}) awaits review.",
                 type = "PROPERTY",
                 referenceId = docRef.id
             )
@@ -291,6 +293,7 @@ class RentalRepository(
         address: String,
         location: String,
         monthlyRentSle: Long,
+        paymentFrequency: RentPeriod = RentPeriod.MONTHLY,
         imageKeys: List<String>,
         resubmitForApproval: Boolean
     ): Result<Unit> {
@@ -299,7 +302,7 @@ class RentalRepository(
             requireUserId()
             require(title.trim().length in 3..100) { "Title must be 3–100 characters." }
             require(description.trim().length in 10..1500) { "Description must be at least 10 characters." }
-            require(monthlyRentSle in 1L..100_000_000L) { "Monthly rent must be positive." }
+            require(monthlyRentSle in 1L..100_000_000L) { "Rent amount must be positive." }
 
             val updates = mutableMapOf<String, Any>(
                 "title" to title.trim(),
@@ -310,6 +313,7 @@ class RentalRepository(
                 "address" to address.trim().take(200),
                 "location" to location.trim().take(100),
                 "monthlyRentSle" to monthlyRentSle,
+                "paymentFrequency" to paymentFrequency.name,
                 "imageKeys" to imageKeys.filter { it.isNotBlank() && it.length <= 300 }.take(10),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -447,6 +451,7 @@ class RentalRepository(
                 "propertyTitle" to property.title,
                 "propertyLocation" to property.location,
                 "monthlyRentSle" to property.monthlyRentSle,
+                "paymentFrequency" to property.parsedRentPeriod.name,
                 "tenantId" to tenant.userId,
                 "tenantName" to tenant.fullName,
                 "landlordId" to property.landlordId,

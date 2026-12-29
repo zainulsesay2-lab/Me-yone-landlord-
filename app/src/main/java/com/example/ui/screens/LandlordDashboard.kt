@@ -98,6 +98,7 @@ import com.example.data.PaymentRecord
 import com.example.data.PaymentVerificationStatus
 import com.example.data.PropertyCategory
 import com.example.data.PropertyListing
+import com.example.data.RentPeriod
 import com.example.data.RentalAgreementRecord
 import com.example.data.RentalRequestRecord
 import com.example.data.UserProfile
@@ -139,8 +140,8 @@ fun LandlordDashboard(
     commissions: List<CommissionRecord>,
     messages: List<ChatMessage>,
     notifications: List<NotificationItem>,
-    onCreateProperty: (String, String, PropertyCategory, Long, Long, String, String, Long, List<String>) -> Unit,
-    onUpdateProperty: (String, String, String, PropertyCategory, Long, Long, String, String, Long, List<String>, Boolean) -> Unit,
+    onCreateProperty: (String, String, PropertyCategory, Long, Long, String, String, Long, RentPeriod, List<String>) -> Unit,
+    onUpdateProperty: (String, String, String, PropertyCategory, Long, Long, String, String, Long, RentPeriod, List<String>, Boolean) -> Unit,
     onUpdateAvailability: (String, AvailabilityStatus) -> Unit,
     onRecordOfflinePayment: (RentalAgreementRecord, Long, PaymentMethod, String, String, String) -> Unit,
     onSendMessage: (String) -> Unit,
@@ -293,12 +294,12 @@ fun LandlordDashboard(
         PropertyEditorSheet(
             existing = editingProperty,
             onDismiss = { showPropertyForm = false; editingProperty = null },
-            onSave = { title, desc, cat, beds, baths, addr, loc, rent, images, resubmit ->
+            onSave = { title, desc, cat, beds, baths, addr, loc, rent, rentPeriod, images, resubmit ->
                 val target = editingProperty
                 if (target == null) {
-                    onCreateProperty(title, desc, cat, beds, baths, addr, loc, rent, images)
+                    onCreateProperty(title, desc, cat, beds, baths, addr, loc, rent, rentPeriod, images)
                 } else {
-                    onUpdateProperty(target.id, title, desc, cat, beds, baths, addr, loc, rent, images, resubmit)
+                    onUpdateProperty(target.id, title, desc, cat, beds, baths, addr, loc, rent, rentPeriod, images, resubmit)
                 }
                 showPropertyForm = false
                 editingProperty = null
@@ -490,7 +491,7 @@ private fun LandlordPropertiesTab(
                                 Text(prop.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                                 StatusBadge(prop.parsedApproval.label, approvalTone)
                             }
-                            Text("${prop.location} · ${formatSle(prop.monthlyRentSle)}/mo", style = MaterialTheme.typography.bodySmall, color = Emerald800)
+                            Text("${prop.location} · ${formatSle(prop.monthlyRentSle)} / ${prop.parsedRentPeriod.shortLabel}", style = MaterialTheme.typography.bodySmall, color = Emerald800)
                             if (!prop.rejectionReason.isNullOrBlank() && prop.parsedApproval == ApprovalStatus.REJECTED) {
                                 Text("Admin reason: ${prop.rejectionReason}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             }
@@ -633,7 +634,7 @@ private fun LandlordPaymentsTab(
 private fun PropertyEditorSheet(
     existing: PropertyListing?,
     onDismiss: () -> Unit,
-    onSave: (String, String, PropertyCategory, Long, Long, String, String, Long, List<String>, Boolean) -> Unit
+    onSave: (String, String, PropertyCategory, Long, Long, String, String, Long, RentPeriod, List<String>, Boolean) -> Unit
 ) {
     var title by remember { mutableStateOf(existing?.title.orEmpty()) }
     var description by remember { mutableStateOf(existing?.description.orEmpty()) }
@@ -643,6 +644,7 @@ private fun PropertyEditorSheet(
     var address by remember { mutableStateOf(existing?.address.orEmpty()) }
     var location by remember { mutableStateOf(existing?.location ?: "Hill Station, Freetown") }
     var rent by remember { mutableStateOf(existing?.monthlyRentSle?.takeIf { it > 0 }?.toString().orEmpty()) }
+    var paymentFrequency by remember { mutableStateOf(existing?.parsedRentPeriod ?: RentPeriod.MONTHLY) }
     val selectedImages = remember {
         mutableStateListOf<String>().apply {
             addAll(existing?.imageKeys?.ifEmpty { listOf("hillstation") } ?: listOf("hillstation"))
@@ -742,10 +744,21 @@ private fun PropertyEditorSheet(
                     modifier = Modifier.weight(1f)
                 )
             }
+            Text("Rent Period", style = MaterialTheme.typography.labelMedium)
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                RentPeriod.entries.forEach { period ->
+                    FilterChip(
+                        selected = paymentFrequency == period,
+                        onClick = { paymentFrequency = period },
+                        label = { Text(period.label) },
+                        modifier = Modifier.testTag("rent_period_${period.name.lowercase()}")
+                    )
+                }
+            }
             OutlinedTextField(
                 value = rent,
                 onValueChange = { rent = it.filter(Char::isDigit) },
-                label = { Text("Monthly Rent (SLE)") },
+                label = { Text("Rent Amount (SLE / ${paymentFrequency.label})") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -763,7 +776,7 @@ private fun PropertyEditorSheet(
                         title, description, category,
                         bedrooms.toLongOrNull() ?: 1L,
                         bathrooms.toLongOrNull() ?: 1L,
-                        address, location, parsedRent,
+                        address, location, parsedRent, paymentFrequency,
                         selectedImages.toList(),
                         existing?.parsedApproval == ApprovalStatus.REJECTED
                     )

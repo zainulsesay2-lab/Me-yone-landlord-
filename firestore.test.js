@@ -178,7 +178,29 @@ test("Property workflow: landlord creates PENDING, cannot self-approve; tenant l
     })
   );
 
-  // Valid PENDING creation succeeds
+  // Invalid paymentFrequency blocked
+  await assertFails(
+    userDb(LANDLORD_UID).collection("properties").doc("prop_bad_freq").set({
+      landlordId: LANDLORD_UID,
+      landlordName: "Landlord One",
+      title: "Lumley Bad Period",
+      description: "Trying to submit an unsupported rent billing period.",
+      category: "APARTMENT",
+      bedrooms: 2,
+      bathrooms: 2,
+      address: "4 Lumley Road",
+      location: "Lumley, Freetown",
+      monthlyRentSle: 1500,
+      paymentFrequency: "BIENNIAL",
+      imageKeys: ["lumley"],
+      availabilityStatus: "AVAILABLE",
+      approvalStatus: "PENDING",
+      createdAt: t,
+      updatedAt: t,
+    })
+  );
+
+  // Valid PENDING creation with paymentFrequency succeeds
   await assertSucceeds(
     userDb(LANDLORD_UID).collection("properties").doc("prop_ok").set({
       landlordId: LANDLORD_UID,
@@ -191,6 +213,7 @@ test("Property workflow: landlord creates PENDING, cannot self-approve; tenant l
       address: "4 Lumley Road",
       location: "Lumley, Freetown",
       monthlyRentSle: 1500,
+      paymentFrequency: "ANNUAL",
       imageKeys: ["lumley"],
       availabilityStatus: "AVAILABLE",
       approvalStatus: "PENDING",

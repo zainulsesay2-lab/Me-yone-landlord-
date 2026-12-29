@@ -235,11 +235,11 @@ private fun AuthenticatedShell(
                         commissions = commissions,
                         messages = ownMessages,
                         notifications = notifications,
-                        onCreateProperty = { title, desc, cat, beds, baths, addr, loc, rent, images ->
-                            viewModel.createProperty(profile, title, desc, cat, beds, baths, addr, loc, rent, images)
+                        onCreateProperty = { title, desc, cat, beds, baths, addr, loc, rent, rentPeriod, images ->
+                            viewModel.createProperty(profile, title, desc, cat, beds, baths, addr, loc, rent, rentPeriod, images)
                         },
-                        onUpdateProperty = { id, title, desc, cat, beds, baths, addr, loc, rent, images, resubmit ->
-                            viewModel.updateProperty(id, title, desc, cat, beds, baths, addr, loc, rent, images, resubmit)
+                        onUpdateProperty = { id, title, desc, cat, beds, baths, addr, loc, rent, rentPeriod, images, resubmit ->
+                            viewModel.updateProperty(id, title, desc, cat, beds, baths, addr, loc, rent, rentPeriod, images, resubmit)
                         },
                         onUpdateAvailability = viewModel::updateAvailability,
                         onRecordOfflinePayment = viewModel::recordOfflinePayment,

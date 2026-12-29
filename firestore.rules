@@ -101,6 +101,7 @@ service cloud.firestore {
         data.address is string && data.address.size() >= 3 && data.address.size() <= 200 &&
         data.location is string && data.location.size() >= 2 && data.location.size() <= 100 &&
         data.monthlyRentSle is int && data.monthlyRentSle > 0 && data.monthlyRentSle <= 100000000 &&
+        (!('paymentFrequency' in data) || data.paymentFrequency in ['MONTHLY', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL', 'WEEKLY']) &&
         isValidStringList(data.imageKeys, 10) &&
         data.availabilityStatus in ['AVAILABLE', 'RESERVED', 'RENTED', 'UNAVAILABLE'] &&
         data.approvalStatus in ['PENDING', 'APPROVED', 'REJECTED'] &&
@@ -114,6 +115,7 @@ service cloud.firestore {
         data.propertyTitle is string && data.propertyTitle.size() >= 2 && data.propertyTitle.size() <= 100 &&
         data.propertyLocation is string && data.propertyLocation.size() >= 2 && data.propertyLocation.size() <= 100 &&
         data.monthlyRentSle is int && data.monthlyRentSle > 0 &&
+        (!('paymentFrequency' in data) || data.paymentFrequency in ['MONTHLY', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL', 'WEEKLY']) &&
         data.tenantId is string && data.tenantId.size() >= 1 && data.tenantId.size() <= 128 &&
         data.tenantName is string && data.tenantName.size() >= 2 && data.tenantName.size() <= 80 &&
         data.landlordId is string && data.landlordId.size() >= 1 && data.landlordId.size() <= 128 &&
@@ -137,7 +139,7 @@ service cloud.firestore {
         data.landlordName is string && data.landlordName.size() >= 2 && data.landlordName.size() <= 80 &&
         data.rentAmountSle is int && data.rentAmountSle > 0 && data.rentAmountSle <= 100000000 &&
         data.currency == 'SLE' &&
-        data.paymentFrequency in ['MONTHLY', 'QUARTERLY', 'ANNUAL'] &&
+        data.paymentFrequency in ['MONTHLY', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL', 'WEEKLY'] &&
         data.startDate is string && data.startDate.size() >= 4 && data.startDate.size() <= 40 &&
         data.endDate is string && data.endDate.size() >= 4 && data.endDate.size() <= 40 &&
         data.terms is string && data.terms.size() >= 5 && data.terms.size() <= 2000 &&
@@ -311,7 +313,7 @@ service cloud.firestore {
       allow create: if isSignedIn() && isValidId(propertyId) &&
         isValidProperty(incoming()) &&
         incoming().keys().hasAll(['landlordId', 'landlordName', 'title', 'description', 'category', 'bedrooms', 'bathrooms', 'address', 'location', 'monthlyRentSle', 'imageKeys', 'availabilityStatus', 'approvalStatus', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['landlordId', 'landlordName', 'title', 'description', 'category', 'bedrooms', 'bathrooms', 'address', 'location', 'monthlyRentSle', 'imageKeys', 'availabilityStatus', 'approvalStatus', 'rejectionReason', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['landlordId', 'landlordName', 'title', 'description', 'category', 'bedrooms', 'bathrooms', 'address', 'location', 'monthlyRentSle', 'paymentFrequency', 'imageKeys', 'availabilityStatus', 'approvalStatus', 'rejectionReason', 'createdAt', 'updatedAt']) &&
         isActiveLandlord() &&
         incoming().landlordId == request.auth.uid &&
         incoming().approvalStatus == 'PENDING' &&
@@ -326,11 +328,11 @@ service cloud.firestore {
           (isActiveLandlord() &&
            existing().landlordId == request.auth.uid &&
            incoming().approvalStatus == existing().approvalStatus &&
-           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'bedrooms', 'bathrooms', 'address', 'location', 'monthlyRentSle', 'imageKeys', 'availabilityStatus', 'updatedAt'])) ||
+           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'bedrooms', 'bathrooms', 'address', 'location', 'monthlyRentSle', 'paymentFrequency', 'imageKeys', 'availabilityStatus', 'updatedAt'])) ||
           (isActiveLandlord() &&
            existing().landlordId == request.auth.uid &&
            incoming().approvalStatus == 'PENDING' &&
-           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'bedrooms', 'bathrooms', 'address', 'location', 'monthlyRentSle', 'imageKeys', 'approvalStatus', 'updatedAt']))
+           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'bedrooms', 'bathrooms', 'address', 'location', 'monthlyRentSle', 'paymentFrequency', 'imageKeys', 'approvalStatus', 'updatedAt']))
         );
 
       allow delete: if isAdmin();
@@ -353,7 +355,7 @@ service cloud.firestore {
       allow create: if isSignedIn() && isValidId(requestId) &&
         isValidRentalRequest(incoming()) &&
         incoming().keys().hasAll(['propertyId', 'propertyTitle', 'propertyLocation', 'monthlyRentSle', 'tenantId', 'tenantName', 'landlordId', 'landlordName', 'preferredMoveInDate', 'status', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['propertyId', 'propertyTitle', 'propertyLocation', 'monthlyRentSle', 'tenantId', 'tenantName', 'landlordId', 'landlordName', 'preferredMoveInDate', 'notes', 'status', 'adminDecisionNotes', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['propertyId', 'propertyTitle', 'propertyLocation', 'monthlyRentSle', 'paymentFrequency', 'tenantId', 'tenantName', 'landlordId', 'landlordName', 'preferredMoveInDate', 'notes', 'status', 'adminDecisionNotes', 'createdAt', 'updatedAt']) &&
         isActiveTenant() &&
         incoming().tenantId == request.auth.uid &&
         incoming().status == 'SUBMITTED' &&

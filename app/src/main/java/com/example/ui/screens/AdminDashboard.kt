@@ -99,6 +99,7 @@ import com.example.data.PaymentRecord
 import com.example.data.PaymentVerificationStatus
 import com.example.data.PropertyListing
 import com.example.data.PropertyReview
+import com.example.data.RentPeriod
 import com.example.data.RentalAgreementRecord
 import com.example.data.RentalRequestRecord
 import com.example.data.RentalRequestStatus
@@ -611,7 +612,7 @@ private fun AdminManageTab(
                                                 }
                                             )
                                         }
-                                        Text("${prop.landlordName} · ${prop.location} · ${formatSle(prop.monthlyRentSle)}/mo", style = MaterialTheme.typography.bodySmall)
+                                        Text("${prop.landlordName} · ${prop.location} · ${formatSle(prop.monthlyRentSle)} / ${prop.parsedRentPeriod.shortLabel}", style = MaterialTheme.typography.bodySmall)
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Button(onClick = { onApproveProperty(prop) }, modifier = Modifier.weight(1f)) {
                                                 Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -647,7 +648,7 @@ private fun AdminManageTab(
                                         StatusBadge(req.parsedStatus.label, BadgeTone.TEAL)
                                     }
                                     Text("Tenant: ${req.tenantName}  ·  Landlord: ${req.landlordName}", style = MaterialTheme.typography.bodySmall)
-                                    Text("Rent: ${formatSle(req.monthlyRentSle)}/mo · Move-in: ${req.preferredMoveInDate}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Rent: ${formatSle(req.monthlyRentSle)} / ${req.parsedRentPeriod.shortLabel} · Move-in: ${req.preferredMoveInDate}", style = MaterialTheme.typography.bodySmall)
                                     if (!req.notes.isNullOrBlank()) Text("Notes: ${req.notes}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     if (req.parsedStatus != RentalRequestStatus.APPROVED && req.parsedStatus != RentalRequestStatus.REJECTED) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -836,7 +837,7 @@ private fun FinalizeAgreementDialog(
     onConfirm: (Long, String, String, String, String) -> Unit
 ) {
     var rentText by remember { mutableStateOf(request.monthlyRentSle.toString()) }
-    var frequency by remember { mutableStateOf("MONTHLY") }
+    var frequency by remember { mutableStateOf(request.parsedRentPeriod.name) }
     var startDate by remember { mutableStateOf(request.preferredMoveInDate) }
     var endDate by remember { mutableStateOf("2028-01-15") }
     var terms by remember { mutableStateOf("Standard Sierra Leone residential tenancy terms. Offline rent payments verified by Me Yone Landlord Administration with a 10% platform commission.") }
@@ -855,9 +856,13 @@ private fun FinalizeAgreementDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("MONTHLY", "QUARTERLY", "ANNUAL").forEach { f ->
-                        FilterChip(selected = frequency == f, onClick = { frequency = f }, label = { Text(f) })
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    RentPeriod.entries.forEach { period ->
+                        FilterChip(
+                            selected = frequency == period.name,
+                            onClick = { frequency = period.name },
+                            label = { Text(period.label) }
+                        )
                     }
                 }
                 OutlinedTextField(value = startDate, onValueChange = { startDate = it }, label = { Text("Start Date") }, singleLine = true, modifier = Modifier.fillMaxWidth())

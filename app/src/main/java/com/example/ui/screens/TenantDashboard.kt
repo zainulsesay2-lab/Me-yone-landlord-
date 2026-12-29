@@ -544,7 +544,7 @@ private fun TenantPropertyCard(property: PropertyListing, onClick: () -> Unit) {
                         .padding(12.dp)
                 ) {
                     Text(
-                        text = "${formatSle(property.monthlyRentSle)} / mo",
+                        text = "${formatSle(property.monthlyRentSle)} / ${property.parsedRentPeriod.shortLabel}",
                         color = Gold600,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
@@ -641,7 +641,7 @@ private fun PropertyDetailSheet(
             ) {
                 StatusBadge(property.parsedAvailability.label, if (property.parsedAvailability == AvailabilityStatus.AVAILABLE) BadgeTone.GREEN else BadgeTone.AMBER)
                 Text(
-                    "${formatSle(property.monthlyRentSle)}/mo",
+                    "${formatSle(property.monthlyRentSle)} / ${property.parsedRentPeriod.label}",
                     style = MaterialTheme.typography.headlineSmall,
                     color = Emerald800
                 )
@@ -811,7 +811,7 @@ private fun TenantLeaseTab(
                             Text(req.propertyTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             StatusBadge(req.parsedStatus.label, tone)
                         }
-                        Text("${req.propertyLocation} · ${formatSle(req.monthlyRentSle)}/mo", style = MaterialTheme.typography.bodySmall)
+                        Text("${req.propertyLocation} · ${formatSle(req.monthlyRentSle)} / ${req.parsedRentPeriod.shortLabel}", style = MaterialTheme.typography.bodySmall)
                         Text("Preferred move-in: ${req.preferredMoveInDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (!req.adminDecisionNotes.isNullOrBlank()) {
                             Text("Admin note: ${req.adminDecisionNotes}", style = MaterialTheme.typography.bodySmall, color = Emerald800)
@@ -851,7 +851,7 @@ private fun TenantLeaseTab(
                             Text(ag.propertyTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             StatusBadge(ag.status, BadgeTone.GREEN)
                         }
-                        Text("${formatSle(ag.rentAmountSle)} · ${ag.paymentFrequency}", style = MaterialTheme.typography.titleSmall, color = Emerald800)
+                        Text("${formatSle(ag.rentAmountSle)} · ${ag.parsedRentPeriod.label}", style = MaterialTheme.typography.titleSmall, color = Emerald800)
                         Text("Term: ${ag.startDate} to ${ag.endDate}", style = MaterialTheme.typography.bodySmall)
                         Text("Terms: ${ag.terms}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

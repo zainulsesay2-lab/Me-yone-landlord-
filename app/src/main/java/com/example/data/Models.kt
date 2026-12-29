@@ -55,6 +55,18 @@ enum class AvailabilityStatus(val label: String) {
     }
 }
 
+enum class RentPeriod(val label: String, val shortLabel: String) {
+    MONTHLY("1 Month", "mo"),
+    QUARTERLY("3 Months", "3 mo"),
+    SEMI_ANNUAL("6 Months", "6 mo"),
+    ANNUAL("1 Year", "yr"),
+    WEEKLY("1 Week", "wk");
+
+    companion object {
+        fun fromRaw(raw: String?): RentPeriod = entries.firstOrNull { it.name == raw } ?: MONTHLY
+    }
+}
+
 enum class ApprovalStatus(val label: String) {
     PENDING("Pending Approval"),
     APPROVED("Approved"),
@@ -156,6 +168,7 @@ data class PropertyListing(
     val address: String = "",
     val location: String = "",
     val monthlyRentSle: Long = 0L,
+    val paymentFrequency: String = RentPeriod.MONTHLY.name,
     val imageKeys: List<String> = emptyList(),
     val availabilityStatus: String = AvailabilityStatus.AVAILABLE.name,
     val approvalStatus: String = ApprovalStatus.PENDING.name,
@@ -166,6 +179,7 @@ data class PropertyListing(
     val parsedCategory: PropertyCategory get() = PropertyCategory.fromRaw(category)
     val parsedAvailability: AvailabilityStatus get() = AvailabilityStatus.fromRaw(availabilityStatus)
     val parsedApproval: ApprovalStatus get() = ApprovalStatus.fromRaw(approvalStatus)
+    val parsedRentPeriod: RentPeriod get() = RentPeriod.fromRaw(paymentFrequency)
 }
 
 @Keep
@@ -176,6 +190,7 @@ data class RentalRequestRecord(
     val propertyTitle: String = "",
     val propertyLocation: String = "",
     val monthlyRentSle: Long = 0L,
+    val paymentFrequency: String = RentPeriod.MONTHLY.name,
     val tenantId: String = "",
     val tenantName: String = "",
     val landlordId: String = "",
@@ -188,6 +203,7 @@ data class RentalRequestRecord(
     val updatedAt: Timestamp? = null
 ) {
     val parsedStatus: RentalRequestStatus get() = RentalRequestStatus.fromRaw(status)
+    val parsedRentPeriod: RentPeriod get() = RentPeriod.fromRaw(paymentFrequency)
 }
 
 @Keep
@@ -211,7 +227,9 @@ data class RentalAgreementRecord(
     val status: String = "ACTIVE",
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
-)
+) {
+    val parsedRentPeriod: RentPeriod get() = RentPeriod.fromRaw(paymentFrequency)
+}
 
 @Keep
 @IgnoreExtraProperties
